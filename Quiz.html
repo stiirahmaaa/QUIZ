@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz — Ikatan Kimia</title>
+<link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,500;0,700;1,400&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════
+   ROOT & RESET
+══════════════════════════════════ */
+:root {
+  --bg:     #0e1720;
+  --accent: #3ab4f5;
+  --acc2:   #0e90d4;
+  --gold:   #f5c842;
+  --green:  #2db87a;
+  --red:    #e05555;
+  --text:   #dde6f0;
+  --muted:  #567080;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  min-height: 100vh;
+  font-family: 'Nunito', sans-serif;
+  color: var(--text);
+  overflow-x: hidden;
+}
+body::before {
+  content:''; position:fixed; inset:0; pointer-events:none;
+  background:
+    radial-gradient(ellipse 900px 500px at 18%  5%, rgba(58,180,245,.07) 0%, transparent 65%),
+    radial-gradient(ellipse 700px 700px at 82% 95%, rgba(245,200,66,.04) 0%, transparent 65%);
+}
+
+/* ══════════════════════════════════
+   VIEWS (SPA: flipbook | quiz | result)
+══════════════════════════════════ */
+.view { display:none; }
+.view.active { display:block; }
+
+/* ══════════════════════════════════
+   QUIZ VIEW
+══════════════════════════════════ */
+#view-quiz {
+  min-height: 100vh;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 0 60px;
+}
+#view-quiz.active { display: flex; }
+
+/* Top bar */
+.qv-topbar {
+  width: 100%;
+  background: linear-gradient(90deg, #071018, #0d1e2e);
+  border-bottom: 1px solid rgba(58,180,245,.15);
+  padding: 12px 24px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+  box-shadow: 0 2px 20px rgba(0,0,0,.4);
+}
+.qv-back {
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(58,180,245,.1);
+  border: 1.5px solid rgba(58,180,245,.25);
+  border-radius: 9px; padding: 7px 16px;
+  color: var(--accent); font-family: 'Nunito', sans-serif;
+  font-size: .75rem; font-weight: 800; letter-spacing: .05em;
+  cursor: pointer; transition: all .2s; text-transform: uppercase;
+  text-decoration: none;
+}
+.qv-back:hover {
+  background: rgba(58,180,245,.2);
+  border-color: var(--accent);
+  transform: translateX(-2px);
+}
+.qv-back-icon { font-size: 1rem; }
+
+.qv-title-wrap { text-align: center; }
+.qv-title {
+  font-family: 'Lora', serif; font-size: 1rem; color: var(--accent);
+}
+.qv-sub { font-size: .62rem; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; margin-top:2px; }
+
+/* Timer di topbar */
+.qv-timer {
+  display: flex; flex-direction: column; align-items: flex-end;
+}
+.qv-timer-lbl { font-size: .58rem; color: var(--muted); letter-spacing:.08em; text-transform:uppercase; margin-bottom:2px; }
+.qv-timer-val {
+  font-size: 1rem; font-weight: 800; color: var(--accent);
+  background: rgba(58,180,245,.08);
+  border: 1.5px solid rgba(58,180,245,.2);
+  border-radius: 8px; padding: 3px 12px;
+  letter-spacing: .06em;
+}
+
+/* Quiz card wrapper */
+.qv-wrap {
+  width: 100%; max-width: 680px;
+  padding: 28px 16px 0;
+  display: flex; flex-direction: column; gap: 18px;
+}
+
+/* Progress strip */
+.qv-prog-row {
+  display: flex; align-items: center; gap: 12px;
+}
+.qv-prog-bar {
+  flex: 1; height: 6px; background: rgba(58,180,245,.1);
+  border-radius: 3px; overflow: hidden;
+}
+.qv-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--acc2), var(--accent));
+  border-radius: 3px; transition: width .45s ease;
+}
+.qv-prog-txt {
+  font-size: .68rem; color: var(--muted); font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Dots row */
+.qv-dots {
+  display: flex; gap: 5px; flex-wrap: wrap;
+}
+.qv-dot {
+  width: 22px; height: 6px; border-radius: 3px;
+  background: rgba(58,180,245,.12); transition: all .3s;
+}
+.qv-dot.done-ok  { background: var(--green); }
+.qv-dot.done-bad { background: var(--red); }
+.qv-dot.curr     { background: var(--accent); box-shadow: 0 0 8px rgba(58,180,245,.4); }
+
+/* Question card */
+.qv-card {
+  background: linear-gradient(160deg, #0f1e2e 0%, #142434 100%);
+  border: 1px solid rgba(58,180,245,.14);
+  border-radius: 16px; padding: 24px 24px 20px;
+  box-shadow: 0 8px 32px rgba(0,0,0,.35);
+  animation: cardIn .3s ease;
+}
+@keyframes cardIn {
+  from { opacity:0; transform: translateY(10px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+
+.qv-qno {
+  font-size: .6rem; color: var(--accent); letter-spacing: .12em;
+  text-transform: uppercase; font-weight: 800; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.qv-qno::after {
+  content: ''; flex: 1; height: 1px;
+  background: rgba(58,180,245,.15);
+}
+.qv-qtxt {
+  font-size: .9rem; color: var(--text); line-height: 1.7;
+  font-weight: 600; margin-bottom: 18px;
+}
+
+/* Options */
+.qv-opts { display: flex; flex-direction: column; gap: 8px; }
+.qv-opt {
+  background: rgba(255,255,255,.04);
+  border: 1.5px solid rgba(58,180,245,.14);
+  border-radius: 10px; padding: 11px 15px;
+  color: var(--text); font-size: .8rem; font-weight: 600;
+  cursor: pointer; transition: all .17s; text-align: left;
+  display: flex; align-items: center; gap: 12px;
+  font-family: 'Nunito', sans-serif;
+}
+.qv-opt:hover:not(:disabled) {
+  background: rgba(58,180,245,.09);
+  border-color: rgba(58,180,245,.4);
+  transform: translateX(4px);
+}
+.opt-key {
+  width: 26px; height: 26px; border-radius: 7px; flex-shrink: 0;
+  background: rgba(58,180,245,.1); border: 1px solid rgba(58,180,245,.2);
+  display: flex; align-items: center; justify-content: center;
+  font-size: .65rem; color: var(--accent); font-weight: 800;
+}
+.qv-opt.ok  { background: rgba(45,184,122,.12); border-color: var(--green); color: #a7f3d0; }
+.qv-opt.ok  .opt-key { background: var(--green); color: #fff; border-color: var(--green); }
+.qv-opt.bad { background: rgba(224,85,85,.1);  border-color: var(--red);   color: #fca5a5; }
+.qv-opt.bad .opt-key { background: var(--red);   color: #fff; border-color: var(--red); }
+.qv-opt:disabled { cursor: default; }
+
+/* Pips */
+.qv-pips { display: flex; gap: 5px; margin-top: 10px; }
+.qv-pip {
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 1.5px solid rgba(224,85,85,.35);
+  transition: background .2s;
+}
+.qv-pip.used { background: var(--red); border-color: var(--red); }
+
+/* Feedback */
+.qv-fb {
+  margin-top: 12px; padding: 10px 14px; border-radius: 9px;
+  font-size: .75rem; line-height: 1.65; display: none;
+  animation: fbIn .25s ease;
+}
+@keyframes fbIn { from{opacity:0;transform:translateY(4px)} to{opacity:1;transform:translateY(0)} }
+.qv-fb.show { display: block; }
+.fb-ok   { background: rgba(45,184,122,.1);  border-left: 3px solid var(--green); color: #a7f3d0; }
+.fb-bad  { background: rgba(224,85,85,.1);   border-left: 3px solid var(--red);   color: #fca5a5; }
+.fb-hint { background: rgba(245,200,66,.08); border-left: 3px solid #d4a017;      color: #fde68a; margin-top: 6px; }
+
+/* Tombol lanjut */
+.qv-next {
+  margin-top: 14px; padding: 10px 24px;
+  background: linear-gradient(90deg, var(--acc2), var(--accent));
+  border: none; border-radius: 9px;
+  font-family: 'Nunito', sans-serif; font-size: .78rem; font-weight: 800;
+  color: #fff; cursor: pointer; letter-spacing: .04em;
+  display: none; box-shadow: 0 4px 16px rgba(58,180,245,.3);
+  transition: opacity .2s, transform .2s;
+}
+.qv-next:hover { opacity:.9; transform: translateY(-2px); }
+.qv-next.show  { display: inline-block; }
+
+/* ══════════════════════════════════
+   RESULT VIEW
+══════════════════════════════════ */
+#view-result {
+  display: none; min-height: 100vh;
+  flex-direction: column; align-items: center; justify-content: center;
+  padding: 40px 16px;
+}
+#view-result.active { display: flex; }
+
+.res-card {
+  background: linear-gradient(160deg, #0f1e2e, #142434);
+  border: 1px solid rgba(58,180,245,.18);
+  border-radius: 20px; padding: 40px 36px;
+  max-width: 480px; width: 100%; text-align: center;
+  box-shadow: 0 16px 48px rgba(0,0,0,.5);
+  animation: cardIn .4s ease;
+}
+.res-emoji { font-size: 4rem; margin-bottom: 12px; }
+.res-title {
+  font-family: 'Lora', serif; font-size: 1.5rem; color: var(--accent);
+  margin-bottom: 6px;
+}
+.res-score {
+  font-size: 3rem; font-weight: 800; color: var(--gold);
+  margin: 8px 0;
+}
+.res-sub {
+  font-size: .82rem; color: var(--muted); line-height: 1.7;
+  max-width: 320px; margin: 0 auto 24px;
+}
+
+/* Breakdown soal */
+.res-breakdown {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 6px; margin: 18px 0 24px;
+}
+.res-dot {
+  aspect-ratio: 1; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: .65rem; font-weight: 800;
+}
+.res-dot.ok  { background: rgba(45,184,122,.2);  color: var(--green); border: 1.5px solid var(--green); }
+.res-dot.bad { background: rgba(224,85,85,.15);  color: var(--red);   border: 1.5px solid var(--red); }
+
+.res-actions {
+  display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;
+}
+.res-btn {
+  padding: 11px 26px; border-radius: 10px; border: none;
+  font-family: 'Nunito', sans-serif; font-size: .78rem; font-weight: 800;
+  cursor: pointer; transition: transform .2s, opacity .2s;
+  letter-spacing: .04em;
+}
+.res-btn:hover { transform: translateY(-2px); opacity: .9; }
+.res-btn.primary {
+  background: linear-gradient(90deg, var(--acc2), var(--accent));
+  color: #fff; box-shadow: 0 4px 16px rgba(58,180,245,.3);
+}
+.res-btn.secondary {
+  background: rgba(58,180,245,.1); border: 1.5px solid rgba(58,180,245,.25);
+  color: var(--accent);
+}
+
+/* Status badge hasil */
+.res-status {
+  display: inline-block; padding: 5px 18px; border-radius: 20px;
+  font-size: .72rem; font-weight: 800; margin-bottom: 16px;
+}
+.res-status.lulus   { background: rgba(45,184,122,.15); color: var(--green); border: 1.5px solid var(--green); }
+.res-status.remedial { background: rgba(224,85,85,.12);  color: var(--red);   border: 1.5px solid var(--red); }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ VIEW: QUIZ ═══════════ -->
+<div id="view-quiz" class="active">
+
+  <!-- Top bar -->
+  <div class="qv-topbar">
+    <a class="qv-back" id="btnBackTop" href="#">
+      <span class="qv-back-icon">📖</span> Kembali ke Flipbook
+    </a>
+    <div class="qv-title-wrap">
+      <div class="qv-title">Latihan Soal</div>
+      <div class="qv-sub">Ikatan Kimia · SMA</div>
+    </div>
+    <div class="qv-timer">
+      <div class="qv-timer-lbl">Waktu</div>
+      <div class="qv-timer-val" id="quizTimer">00:00</div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="qv-wrap">
+
+    <!-- Progress -->
+    <div class="qv-prog-row">
+      <div class="qv-prog-bar"><div class="qv-prog-fill" id="progFill" style="width:0%"></div></div>
+      <div class="qv-prog-txt" id="progTxt">1 / 10</div>
+    </div>
+
+    <!-- Dots -->
+    <div class="qv-dots" id="qvDots"></div>
+
+    <!-- Question card -->
+    <div class="qv-card" id="qvCard">
+      <div class="qv-qno" id="qvNo">Soal 1 dari 10</div>
+      <div class="qv-qtxt" id="qvTxt"></div>
+      <div class="qv-opts" id="qvOpts"></div>
+      <div class="qv-pips" id="qvPips"></div>
+      <div class="qv-fb" id="qvFbM"></div>
+      <div class="qv-fb fb-hint" id="qvFbH"></div>
+      <button class="qv-next" id="qvNext">Soal Berikutnya →</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════ VIEW: RESULT ═══════════ -->
+<div id="view-result">
+  <div class="res-card">
+    <div class="res-emoji" id="resEmoji">🎉</div>
+    <div class="res-title">Quiz Selesai!</div>
+    <div class="res-status" id="resStatus">LULUS</div>
+    <div class="res-score" id="resScore">0 / 10</div>
+    <div class="res-sub" id="resSub"></div>
+    <div class="res-breakdown" id="resBreakdown"></div>
+    <div class="res-actions">
+      <button class="res-btn secondary" id="btnRetry">🔄 Ulangi Quiz</button>
+      <button class="res-btn primary"   id="btnBackResult">📖 Kembali ke Flipbook</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ══════════════════════════════════
+   KONFIGURASI FLIPBOOK
+   Ganti nilai ini sesuai nama file flipbook Anda
+══════════════════════════════════ */
+const FLIPBOOK_FILE = 'flipbook-kimia.html';
+
+/* ══════════════════════════════════
+   DATA SOAL — 10 Soal Ikatan Kimia
+══════════════════════════════════ */
+const SOAL = [
+  {
+    q: 'Atom natrium memiliki konfigurasi elektron 2,8,1. Ion yang kemungkinan terbentuk adalah …',
+    opts: ['Na²⁺', 'Na⁺', 'Na⁻', 'Na²⁻'], ans: 1,
+    fc: '✅ Bagus! Natrium melepaskan 1 elektron valensi → membentuk Na⁺ (stabil seperti Ne).',
+    fw: ['❌ Perhatikan jumlah elektron valensi Na. Berapa yang perlu dilepas agar stabil?',
+         '❌ Masih salah. Na punya 1 elektron valensi — cukup lepaskan 1 saja.',
+         '❌ Logam melepas elektron, bukan menerima. Jawaban yang benar: Na⁺.'],
+    fr: '💡 Atom logam melepaskan elektron valensi untuk mencapai konfigurasi gas mulia terdekat.'
+  },
+  {
+    q: 'Atom klorin dengan konfigurasi elektron 2,8,7 akan cenderung …',
+    opts: ['Melepaskan 1 elektron', 'Melepaskan 7 elektron', 'Menerima 1 elektron', 'Menerima 2 elektron'], ans: 2,
+    fc: '✅ Benar! Cl butuh 1 elektron lagi (8−7=1) agar valensinya penuh.',
+    fw: ['❌ Klorin adalah nonlogam — lebih mudah menerima elektron, bukan melepas.',
+         '❌ Melepas 7 elektron tidak efisien. Lebih mudah menerima 1.',
+         '❌ Cl hanya butuh 1 elektron. Hitung: 8 − 7 = 1.'],
+    fr: '💡 Nonlogam dengan 7 elektron valensi cenderung menerima 1 elektron → anion Cl⁻.'
+  },
+  {
+    q: 'Ikatan ion terbentuk karena adanya …',
+    opts: ['Berbagi pasangan elektron', 'Gaya tarik-menarik antara ion positif dan ion negatif', 'Ikatan antar molekul', 'Gaya tarik inti atom'], ans: 1,
+    fc: '✅ Hebat! Ikatan ion = gaya tarik elektrostatik antara kation (+) dan anion (−).',
+    fw: ['❌ Berbagi elektron = ikatan kovalen, bukan ikatan ion.',
+         '❌ Gaya antar molekul bukan ikatan ion.',
+         '❌ Pikirkan tentang muatan berlawanan yang saling tarik.'],
+    fr: '💡 Ikatan ion terjadi karena gaya elektrostatik Coulomb antara kation dan anion.'
+  },
+  {
+    q: 'Senyawa yang terbentuk dari unsur Na dan Cl adalah …',
+    opts: ['NaCl₂', 'Na₂Cl', 'NaCl', 'Na₂Cl₂'], ans: 2,
+    fc: '✅ Tepat! Na⁺(+1) dan Cl⁻(−1) saling menetralkan → rasio 1:1 → rumus NaCl.',
+    fw: ['❌ NaCl₂ tidak netral (+1 ≠ −2).',
+         '❌ Na₂Cl tidak netral (+2 ≠ −1).',
+         '❌ Na₂Cl₂ bisa disederhanakan. Gunakan rasio paling sederhana.'],
+    fr: '💡 Rumus senyawa ion: total muatan (+) harus = total muatan (−).'
+  },
+  {
+    q: 'Ion bermuatan positif disebut …',
+    opts: ['Anion', 'Kation', 'Molekul', 'Proton'], ans: 1,
+    fc: '✅ Tepat! Kation = ion positif, terbentuk karena atom melepas elektron.',
+    fw: ['❌ Anion = ion negatif. Ini kebalikannya!',
+         '❌ Molekul bukan ion bermuatan.',
+         '❌ Proton = partikel subatom, bukan nama jenis ion.'],
+    fr: '💡 Kation (+) ← melepas e⁻ | Anion (−) ← menerima e⁻'
+  },
+  {
+    q: 'Ion bermuatan negatif disebut …',
+    opts: ['Kation', 'Elektron', 'Anion', 'Atom netral'], ans: 2,
+    fc: '✅ Benar! Anion = ion negatif, terbentuk karena atom menerima elektron.',
+    fw: ['❌ Kation = ion positif. Ini kebalikannya.',
+         '❌ Elektron = partikel bermuatan −, bukan nama jenis ion.',
+         '❌ Atom netral tidak bermuatan karena p⁺ = e⁻.'],
+    fr: '💡 Nonlogam membentuk anion dengan menerima elektron dari logam.'
+  },
+  {
+    q: 'Ikatan ion paling mungkin terjadi antara …',
+    opts: ['Logam dan logam', 'Nonlogam dan nonlogam', 'Logam dan nonlogam', 'Gas mulia dan logam'], ans: 2,
+    fc: '✅ Benar! Logam → kation, nonlogam → anion, keduanya berikatan ion.',
+    fw: ['❌ Logam + logam = ikatan logam, bukan ion.',
+         '❌ Nonlogam + nonlogam = ikatan kovalen.',
+         '❌ Gas mulia sangat stabil dan jarang bereaksi.'],
+    fr: '💡 Perbedaan keelektronegatifan besar antara logam & nonlogam → transfer elektron → ikatan ion.'
+  },
+  {
+    q: 'Contoh senyawa yang memiliki ikatan ion adalah …',
+    opts: ['H₂O', 'CO₂', 'NaCl', 'O₂'], ans: 2,
+    fc: '✅ NaCl (garam dapur) adalah contoh klasik senyawa ikatan ion.',
+    fw: ['❌ H₂O = ikatan kovalen polar.',
+         '❌ CO₂ = ikatan kovalen nonpolar.',
+         '❌ O₂ = ikatan kovalen rangkap.'],
+    fr: '💡 Logam + nonlogam → ikatan ion. Nonlogam + nonlogam → ikatan kovalen.'
+  },
+  {
+    q: 'Salah satu sifat senyawa ion adalah …',
+    opts: ['Tidak dapat menghantarkan listrik', 'Menghantarkan listrik saat larut dalam air', 'Selalu berbentuk gas pada suhu ruang', 'Tidak memiliki titik leleh'], ans: 1,
+    fc: '✅ Betul! Ion bebas bergerak dalam larutan → dapat menghantarkan listrik.',
+    fw: ['❌ Justru sebaliknya — senyawa ion adalah elektrolit kuat!',
+         '❌ Senyawa ion berupa padatan kristal di suhu ruang, bukan gas.',
+         '❌ Senyawa ion punya titik leleh tinggi karena ikatan elektrostatik kuat.'],
+    fr: '💡 Senyawa ion dalam larutan = elektrolit kuat → menghantarkan listrik.'
+  },
+  {
+    q: 'Gaya yang menyebabkan kation dan anion saling tarik-menarik disebut …',
+    opts: ['Gaya magnet', 'Gaya gravitasi', 'Gaya elektrostatik', 'Gaya mekanik'], ans: 2,
+    fc: '✅ Tepat! Gaya elektrostatik (Hukum Coulomb) adalah dasar ikatan ion.',
+    fw: ['❌ Gaya magnet bekerja pada bahan magnetik, bukan ion bermuatan.',
+         '❌ Gaya gravitasi bekerja antar massa, bukan antar muatan listrik.',
+         '❌ Gaya mekanik berkaitan dengan gerak benda fisik, bukan ikatan kimia.'],
+    fr: '💡 F = kq₁q₂/r² (Hukum Coulomb) — gaya yang mengikat kation & anion dalam senyawa ion.'
+  }
+];
+
+/* ══════════════════════════════════
+   STATE
+══════════════════════════════════ */
+let qi = 0, wrongs = 0, score = 0, answered = [], quizDone = false;
+let timerSec = 0, timerInterval = null;
+
+/* ══════════════════════════════════
+   TIMER QUIZ
+══════════════════════════════════ */
+function startTimer() {
+  timerSec = 0;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timerSec++;
+    const m = String(Math.floor(timerSec / 60)).padStart(2, '0');
+    const s = String(timerSec % 60).padStart(2, '0');
+    document.getElementById('quizTimer').textContent = `${m}:${s}`;
+  }, 1000);
+}
+function stopTimer() { clearInterval(timerInterval); }
+
+/* ══════════════════════════════════
+   NAVIGASI ANTAR VIEW
+══════════════════════════════════ */
+function showView(id) {
+  document.querySelectorAll('[id^="view-"]').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function goBackToFlipbook() {
+  // Buka flipbook di tab/window yang sama
+  window.location.href = FLIPBOOK_FILE;
+}
+
+document.getElementById('btnBackTop').addEventListener('click', e => {
+  e.preventDefault();
+  goBackToFlipbook();
+});
+document.getElementById('btnBackResult').addEventListener('click', () => goBackToFlipbook());
+document.getElementById('btnRetry').addEventListener('click', () => {
+  resetQuiz();
+  showView('view-quiz');
+  startTimer();
+});
+
+/* ══════════════════════════════════
+   RENDER SOAL
+══════════════════════════════════ */
+function renderQ() {
+  if (qi >= SOAL.length) { stopTimer(); showResult(); return; }
+
+  const q   = SOAL[qi];
+  const pct = (qi / SOAL.length) * 100;
+
+  document.getElementById('progFill').style.width = pct + '%';
+  document.getElementById('progTxt').textContent   = `${qi + 1} / ${SOAL.length}`;
+  document.getElementById('qvNo').textContent      = `Soal ${qi + 1} dari ${SOAL.length}`;
+  document.getElementById('qvTxt').textContent     = q.q;
+
+  // Dots
+  const dotsEl = document.getElementById('qvDots');
+  dotsEl.innerHTML = '';
+  SOAL.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'qv-dot' +
+      (i < qi    ? (answered[i] === 'ok' ? ' done-ok' : ' done-bad') :
+       i === qi  ? ' curr' : '');
+    dotsEl.appendChild(d);
+  });
+
+  // Options
+  const optsEl = document.getElementById('qvOpts');
+  optsEl.innerHTML = '';
+  q.opts.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.className = 'qv-opt';
+    b.innerHTML = `<span class="opt-key">${['A','B','C','D'][i]}</span>${t}`;
+    b.onclick = () => pick(i);
+    optsEl.appendChild(b);
+  });
+
+  // Pips (3 nyawa)
+  const pipsEl = document.getElementById('qvPips');
+  pipsEl.innerHTML = '';
+  for (let k = 0; k < 3; k++) {
+    const p = document.createElement('div');
+    p.className = 'qv-pip'; p.id = `pip${k}`;
+    pipsEl.appendChild(p);
+  }
+
+  // Reset feedback
+  const fbM = document.getElementById('qvFbM');
+  const fbH = document.getElementById('qvFbH');
+  fbM.textContent = ''; fbM.className = 'qv-fb';
+  fbH.textContent = ''; fbH.className = 'qv-fb fb-hint';
+  document.getElementById('qvNext').className = 'qv-next';
+
+  wrongs = 0;
+  quizDone = false;
+
+  // Animate card
+  const card = document.getElementById('qvCard');
+  card.style.animation = 'none';
+  card.offsetHeight; // reflow
+  card.style.animation = '';
+}
+
+/* ══════════════════════════════════
+   PICK JAWABAN
+══════════════════════════════════ */
+function pick(i) {
+  if (quizDone) return;
+  const q    = SOAL[qi];
+  const opts = document.getElementById('qvOpts').querySelectorAll('.qv-opt');
+  const fbM  = document.getElementById('qvFbM');
+  const fbH  = document.getElementById('qvFbH');
+  const nb   = document.getElementById('qvNext');
+
+  opts.forEach(b => b.disabled = true);
+
+  if (i === q.ans) {
+    opts[i].classList.add('ok');
+    fbM.textContent = q.fc; fbM.className = 'qv-fb fb-ok show';
+    fbH.textContent = q.fr; fbH.className = 'qv-fb fb-hint show';
+    answered[qi] = 'ok';
+    if (wrongs === 0) score++;
+    quizDone = true;
+    nb.textContent = qi < SOAL.length - 1 ? 'Soal Berikutnya →' : 'Lihat Hasil 🏁';
+    nb.className   = 'qv-next show';
+  } else {
+    opts[i].classList.add('bad');
+    const pip = document.getElementById(`pip${wrongs}`);
+    if (pip) pip.classList.add('used');
+    fbM.textContent = q.fw[Math.min(wrongs, q.fw.length - 1)];
+    fbM.className   = 'qv-fb fb-bad show';
+    wrongs++;
+
+    if (wrongs >= 3) {
+      opts[q.ans].classList.remove('bad');
+      opts[q.ans].classList.add('ok');
+      fbH.textContent = '⚠️ Sudah 3x salah. ' + q.fr;
+      fbH.className   = 'qv-fb fb-hint show';
+      answered[qi] = 'bad'; quizDone = true;
+      nb.textContent = qi < SOAL.length - 1 ? 'Soal Berikutnya →' : 'Lihat Hasil 🏁';
+      nb.className   = 'qv-next show';
+    } else {
+      opts.forEach((b, idx) => { if (idx !== i) b.disabled = false; });
+    }
+  }
+}
+
+document.getElementById('qvNext').addEventListener('click', () => {
+  qi++;
+  renderQ();
+});
+
+/* ══════════════════════════════════
+   TAMPILKAN HASIL
+══════════════════════════════════ */
+function showResult() {
+  showView('view-result');
+
+  const pct   = score / SOAL.length;
+  const lulus = answered.every(a => a === 'ok'); // lulus = semua benar
+  let emoji, sub;
+
+  if (score === 10)    { emoji = '🏆'; sub = 'Sempurna! Kamu benar-benar menguasai ikatan kimia!'; }
+  else if (pct >= .8)  { emoji = '🎉'; sub = 'Sangat bagus! Sedikit lagi sempurna.'; }
+  else if (pct >= .6)  { emoji = '👍'; sub = 'Cukup baik! Pelajari ulang bagian yang masih salah.'; }
+  else                  { emoji = '📚'; sub = 'Semangat! Baca ulang materi, pasti bisa lebih baik.'; }
+
+  document.getElementById('resEmoji').textContent = emoji;
+  document.getElementById('resScore').textContent = `${score} / 10`;
+  document.getElementById('resSub').textContent   = sub;
+
+  const statusEl = document.getElementById('resStatus');
+  statusEl.textContent = lulus ? '✅ SEMUA BENAR — Halaman Terbuka!' : '❌ ADA YANG SALAH — Coba Lagi';
+  statusEl.className   = 'res-status ' + (lulus ? 'lulus' : 'remedial');
+
+  // Waktu pengerjaan
+  const m = String(Math.floor(timerSec / 60)).padStart(2,'0');
+  const s = String(timerSec % 60).padStart(2,'0');
+  document.getElementById('resSub').textContent = sub + `\n⏱ Waktu: ${m}:${s}`;
+
+  // Breakdown
+  const bd = document.getElementById('resBreakdown');
+  bd.innerHTML = '';
+  answered.forEach((a, i) => {
+    const d = document.createElement('div');
+    d.className = 'res-dot ' + (a === 'ok' ? 'ok' : 'bad');
+    d.textContent = i + 1;
+    bd.appendChild(d);
+  });
+
+  // Kirim hasil kembali ke flipbook jika dibuka via postMessage
+  // (untuk integrasi iframe di masa depan)
+  if (window.opener) {
+    window.opener.postMessage({ type: 'QUIZ_RESULT', score, total: SOAL.length, passed: lulus }, '*');
+  }
+}
+
+/* ══════════════════════════════════
+   RESET
+══════════════════════════════════ */
+function resetQuiz() {
+  qi = 0; wrongs = 0; score = 0; answered = []; quizDone = false;
+  timerSec = 0;
+  document.getElementById('quizTimer').textContent = '00:00';
+  renderQ();
+}
+
+/* ══════════════════════════════════
+   INIT
+══════════════════════════════════ */
+renderQ();
+startTimer();
+</script>
+</body>
+</html>
